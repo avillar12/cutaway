@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CUTAWAY — Film deduction game</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Anton&family=Instrument+Sans:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap');
+
+:root{
+  --ink:#151110;
+  --booth:#1D1713;
+  --frame:#272019;
+  --edge:#3A3128;
+  --cream:#EDE3D0;
+  --dim:#9C8F7C;
+  --faint:#6B6153;
+  --lamp:#F2A33C;
+  --lamp-deep:#C97E1F;
+  --win:#8AB08B;
+  --lose:#C06A55;
+  --radius:10px;
+  --strip:14px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--ink);
+  color:var(--cream);
+  font-family:'Instrument Sans',system-ui,-apple-system,sans-serif;
+  font-size:16px;line-height:1.5;
+  background-image:radial-gradient(ellipse 90% 55% at 50% -10%, rgba(242,163,60,.07), transparent 60%);
+  min-height:100%;
+}
+button{font-family:inherit;cursor:pointer}
+input{font-family:inherit}
+
+/* ---------- shell ---------- */
+.shell{max-width:640px;margin:0 auto;padding:0 16px 64px}
+header.top{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:18px 0 14px;border-bottom:1px solid var(--edge);margin-bottom:22px;
+}
+.wordmark{
+  font-family:Anton,Impact,sans-serif;font-size:26px;letter-spacing:.14em;color:var(--cream);
+  background:none;border:none;display:flex;align-items:center;gap:10px;
+}
+.wordmark .dot{width:10px;height:10px;border-radius:50%;background:var(--lamp);box-shadow:0 0 12px rgba(242,163,60,.8)}
+.iconbtns{display:flex;gap:6px}
+.iconbtn{
+  background:var(--booth);border:1px solid var(--edge);color:var(--dim);
+  width:38px;height:38px;border-radius:8px;font-size:16px;line-height:1;
+  display:grid;place-items:center;transition:color .15s,border-color .15s;
+}
+.iconbtn:hover,.iconbtn:focus-visible{color:var(--lamp);border-color:var(--lamp-deep);outline:none}
+
+/* ---------- home ---------- */
+.marquee{text-align:center;margin:6px 0 26px}
+.marquee h1{font-family:Anton,Impact,sans-serif;font-size:clamp(44px,12vw,72px);letter-spacing:.1em;line-height:1;color:var(--cream)}
+.marquee h1 span{color:var(--lamp)}
+.marquee p{color:var(--dim);margin-top:8px;font-size:15px}
+.marquee .dateline{font-family:'Space Mono',monospace;font-size:12px;color:var(--faint);letter-spacing:.12em;text-transform:uppercase;margin-top:6px}
+.modes{display:grid;gap:12px}
+.modecard{
+  display:flex;align-items:center;gap:16px;text-align:left;width:100%;
+  background:var(--booth);border:1px solid var(--edge);border-radius:var(--radius);
+  padding:16px 18px;color:var(--cream);transition:border-color .15s, transform .15s;
+}
+.modecard:hover,.modecard:focus-visible{border-color:var(--lamp-deep);transform:translateY(-1px);outline:none}
+.modecard .glyph{font-size:26px;filter:saturate(.85)}
+.modecard .name{font-family:Anton,Impact,sans-serif;font-size:19px;letter-spacing:.08em}
+.modecard .desc{color:var(--dim);font-size:13.5px;margin-top:2px}
+.modecard .status{
+  margin-left:auto;font-family:'Space Mono',monospace;font-size:11px;letter-spacing:.08em;
+  padding:4px 9px;border-radius:99px;border:1px solid var(--edge);color:var(--faint);white-space:nowrap;
+}
+.modecard .status.won{color:var(--win);border-color:var(--win)}
+.modecard .status.lost{color:var(--lose);border-color:var(--lose)}
+
+/* ---------- setup ---------- */
+.setup{background:var(--booth);border:1px solid var(--edge);border-radius:var(--radius);padding:22px}
+.setup h2{font-family:Anton,Impact,sans-serif;letter-spacing:.1em;font-size:20px;color:var(--lamp);margin-bottom:10px}
+.setup p{color:var(--dim);font-size:14.5px;margin-bottom:10px}
+.setup p b{color:var(--cream)}
+.setup ol{color:var(--dim);font-size:14.5px;margin:0 0 14px 20px}
+.setup ol li{margin-bottom:4px}
+.setup a{color:var(--lamp)}
+.setup .err{color:var(--lose);font-size:13.5px;margin-top:8px;min-height:18px}
+
+/* ---------- film strip ---------- */
+.strip{background:#0C0908;border-radius:var(--radius);border:1px solid var(--edge);padding:var(--strip) 0;position:relative;margin-bottom:16px}
+.strip::before,.strip::after{
+  content:"";position:absolute;left:0;right:0;height:var(--strip);
+  background-image:repeating-linear-gradient(90deg, transparent 0 12px, var(--ink) 12px 26px, transparent 26px 38px);opacity:.9;
+}
+.strip::before{top:0;border-bottom:1px solid #000}
+.strip::after{bottom:0;border-top:1px solid #000}
+.frames{padding:10px 14px;display:grid;gap:10px}
+.shot{
+  position:relative;border-radius:6px;overflow:hidden;background:var(--frame);
+  border:1px solid var(--edge);
+}
+.shot.wide{aspect-ratio:16/9}
+.shot.tall{aspect-ratio:2/3;max-width:340px;margin:0 auto;width:100%}
+.shot img{width:100%;height:100%;object-fit:cover;display:block;transition:filter .5s ease}
+.shot .tag{
+  position:absolute;top:8px;left:8px;z-index:2;
+  font-family:'Space Mono',monospace;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--lamp);background:rgba(12,9,8,.78);padding:3px 8px;border-radius:4px;
+}
+.shot.revealed img{animation:flicker .5s steps(4) both}
+@keyframes flicker{0%{opacity:0}25%{opacity:.9}40%{opacity:.2}60%{opacity:1}75%{opacity:.6}100%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.shot.revealed img{animation:none}}
+.shot.locked{
+  aspect-ratio:16/9;display:grid;place-items:center;
+  background:repeating-linear-gradient(-45deg,#191410 0 8px,#14100D 8px 16px);
+}
+.shot.locked span{font-family:'Space Mono',monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint)}
+.emoji-stage{text-align:center;font-size:clamp(40px,11vw,60px);letter-spacing:.12em;padding:26px 10px;background:var(--frame);border:1px solid var(--edge);border-radius:6px}
+.framecard{background:var(--frame);border:1px solid var(--edge);border-radius:6px;padding:13px 15px}
+.framecard .tag{font-family:'Space Mono',monospace;font-size:10.5px;letter-spacing:.14em;color:var(--lamp);text-transform:uppercase;margin-bottom:4px}
+.framecard .txt{font-size:15.5px}
+.loading,.errcard{padding:34px 16px;text-align:center;color:var(--dim);font-family:'Space Mono',monospace;font-size:12px;letter-spacing:.12em;text-transform:uppercase}
+.errcard{color:var(--lose)}
+.loading .dot-anim::after{content:"";animation:dots 1.2s steps(4) infinite}
+@keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+
+/* ---------- game chrome ---------- */
+.gamehead{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:14px;gap:10px;flex-wrap:wrap}
+.gamehead h2{font-family:Anton,Impact,sans-serif;font-size:24px;letter-spacing:.1em}
+.gamehead h2 .g{margin-right:8px}
+.gamehead .meta{font-family:'Space Mono',monospace;font-size:11.5px;color:var(--faint);letter-spacing:.1em}
+.counter{display:flex;gap:6px;margin:14px 0}
+.pip{width:100%;height:5px;border-radius:3px;background:var(--edge)}
+.pip.used{background:var(--lose)}
+.pip.hit{background:var(--win)}
+.pip.now{background:var(--lamp)}
+
+/* ---------- guess input ---------- */
+.guessbox{position:relative}
+.guessrow{display:flex;gap:8px}
+.guessrow input{flex:1;background:var(--booth);border:1px solid var(--edge);border-radius:8px;color:var(--cream);padding:12px 14px;font-size:16px}
+.guessrow input:focus{outline:none;border-color:var(--lamp-deep)}
+.guessrow input::placeholder{color:var(--faint)}
+.btn{background:var(--lamp);color:#20160A;border:none;border-radius:8px;padding:12px 18px;font-weight:700;font-size:14.5px;transition:filter .15s}
+.btn:hover{filter:brightness(1.08)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.ghost{background:transparent;color:var(--dim);border:1px solid var(--edge)}
+.btn.ghost:hover{color:var(--cream);border-color:var(--dim)}
+.suggest{
+  position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:20;
+  background:var(--booth);border:1px solid var(--edge);border-radius:8px;
+  overflow:hidden;max-height:260px;overflow-y:auto;box-shadow:0 14px 34px rgba(0,0,0,.55);
+}
+.suggest button{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;background:none;border:none;color:var(--cream);padding:10px 14px;font-size:15px;border-bottom:1px solid #241E17}
+.suggest button:last-child{border-bottom:none}
+.suggest button .yr{color:var(--faint);font-family:'Space Mono',monospace;font-size:12px;white-space:nowrap}
+.suggest button:hover,.suggest button.active{background:#2A221A;color:var(--lamp)}
+.suggest .note{padding:10px 14px;color:var(--faint);font-size:13px}
+
+/* ---------- history / result ---------- */
+.history{margin-top:16px;display:grid;gap:7px}
+.hrow{display:flex;align-items:center;gap:10px;background:var(--booth);border:1px solid var(--edge);border-radius:8px;padding:9px 13px;font-size:14.5px}
+.hrow .mark{font-family:'Space Mono',monospace;font-size:12px}
+.hrow.wrong{color:var(--dim)}
+.hrow.wrong .mark{color:var(--lose)}
+.hrow.skip{color:var(--faint);font-style:italic}
+.result{margin-top:18px;border-radius:var(--radius);padding:20px;border:1px solid var(--edge);background:var(--booth);text-align:center}
+.result.win{border-color:var(--win)}
+.result.loss{border-color:var(--lose)}
+.result .verdict{font-family:Anton,Impact,sans-serif;letter-spacing:.12em;font-size:15px;margin-bottom:8px}
+.result.win .verdict{color:var(--win)}
+.result.loss .verdict{color:var(--lose)}
+.result .title{font-family:Anton,Impact,sans-serif;font-size:30px;letter-spacing:.04em;line-height:1.1}
+.result .sub{color:var(--dim);font-size:14px;margin-top:6px}
+.result .posterwrap{max-width:200px;margin:14px auto 0;border-radius:8px;overflow:hidden;border:1px solid var(--edge)}
+.result .posterwrap img{width:100%;display:block}
+.result .actions{display:flex;gap:8px;justify-content:center;margin-top:16px;flex-wrap:wrap}
+.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:var(--cream);color:var(--ink);padding:10px 18px;border-radius:99px;font-weight:600;font-size:14px;opacity:0;pointer-events:none;transition:opacity .25s;z-index:99}
+.toast.show{opacity:1}
+
+/* ---------- modal ---------- */
+.overlay{position:fixed;inset:0;background:rgba(10,7,5,.72);z-index:50;display:grid;place-items:center;padding:18px}
+.modal{background:var(--booth);border:1px solid var(--edge);border-radius:14px;max-width:560px;width:100%;max-height:84vh;overflow-y:auto;padding:24px;position:relative}
+.modal h3{font-family:Anton,Impact,sans-serif;letter-spacing:.1em;font-size:20px;margin-bottom:14px;color:var(--lamp)}
+.modal .x{position:absolute;top:14px;right:14px}
+.modal p{color:var(--dim);font-size:14.5px;margin-bottom:10px}
+.modal p b{color:var(--cream)}
+.modal .rule{border-top:1px solid var(--edge);margin:16px 0}
+
+/* stats */
+.statgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+.stat{background:var(--frame);border:1px solid var(--edge);border-radius:8px;padding:10px 6px;text-align:center}
+.stat .n{font-family:Anton,Impact,sans-serif;font-size:22px;color:var(--cream)}
+.stat .l{font-size:10.5px;color:var(--faint);text-transform:uppercase;letter-spacing:.08em;margin-top:2px}
+.modehdr{font-family:'Space Mono',monospace;font-size:11px;letter-spacing:.14em;color:var(--lamp);text-transform:uppercase;margin:16px 0 8px}
+.dist{display:grid;gap:5px}
+.dist .row{display:flex;align-items:center;gap:8px;font-family:'Space Mono',monospace;font-size:11.5px;color:var(--dim)}
+.dist .bar{height:16px;background:var(--edge);border-radius:3px;min-width:22px;display:flex;align-items:center;justify-content:flex-end;padding:0 6px;color:var(--cream)}
+.dist .bar.max{background:var(--lamp);color:#20160A;font-weight:700}
+
+/* archive */
+.arch-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.arch-tabs button{background:var(--frame);border:1px solid var(--edge);color:var(--dim);border-radius:99px;padding:6px 13px;font-size:12.5px;font-weight:600}
+.arch-tabs button.on{color:#20160A;background:var(--lamp);border-color:var(--lamp)}
+.arch-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.arch-cell{background:var(--frame);border:1px solid var(--edge);border-radius:8px;padding:9px 6px;text-align:center;color:var(--cream)}
+.arch-cell:hover{border-color:var(--lamp-deep)}
+.arch-cell .d{font-family:'Space Mono',monospace;font-size:11px;color:var(--dim)}
+.arch-cell .s{font-size:14px;margin-top:3px}
+.arch-cell .s.w{color:var(--win)} .arch-cell .s.l{color:var(--lose)} .arch-cell .s.u{color:var(--faint)}
+
+.backrow{margin-bottom:16px}
+.footer-note{margin-top:36px;text-align:center;color:var(--faint);font-size:12px;line-height:1.7}
+.footer-note b{color:var(--dim)}
+.footer-note button.link{background:none;border:none;color:var(--dim);text-decoration:underline;font-size:12px;padding:0}
+</style>
+</head>
+<body>
+<div class="shell" id="app"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* =====================================================================
+   CUTAWAY v3 — endless random film deduction powered by TMDB
+   Modes: CUTAWAY · ONE FRAME · POSTER · EMOJI CUT
+   Movie data & images courtesy of TMDB. Not endorsed or certified by TMDB.
+   ===================================================================== */
+
+const EMOJIS=[
+{t:"The Matrix",y:1999,d:"Lana & Lilly Wachowski",e:"💊🕶️📞🐇"},
+{t:"Jurassic Park",y:1993,d:"Steven Spielberg",e:"🦖🧬🏝️🚙"},
+{t:"Titanic",y:1997,d:"James Cameron",e:"🚢🧊🎻💔"},
+{t:"Pulp Fiction",y:1994,d:"Quentin Tarantino",e:"💼🕺💉🍔"},
+{t:"The Godfather",y:1972,d:"Francis Ford Coppola",e:"🍊🐴💍🇮🇹"},
+{t:"Jaws",y:1975,d:"Steven Spielberg",e:"🦈🏖️🚤🎣"},
+{t:"Back to the Future",y:1985,d:"Robert Zemeckis",e:"⏰🚗⚡🎸"},
+{t:"E.T. the Extra-Terrestrial",y:1982,d:"Steven Spielberg",e:"👽🚲🌕☎️"},
+{t:"Inception",y:2010,d:"Christopher Nolan",e:"🌀🏙️😴🪙"},
+{t:"Interstellar",y:2014,d:"Christopher Nolan",e:"🚀🌽⏳🕳️"},
+{t:"The Dark Knight",y:2008,d:"Christopher Nolan",e:"🃏🦇🚔🔥"},
+{t:"Forrest Gump",y:1994,d:"Robert Zemeckis",e:"🍫🏃🦐🪶"},
+{t:"The Shawshank Redemption",y:1994,d:"Frank Darabont",e:"⛓️🕳️🌧️🏝️"},
+{t:"Gladiator",y:2000,d:"Ridley Scott",e:"⚔️🏛️🌾👑"},
+{t:"The Lion King",y:1994,d:"Roger Allers & Rob Minkoff",e:"🦁🌅🐗👑"},
+{t:"Toy Story",y:1995,d:"John Lasseter",e:"🤠🚀🧸📦"},
+{t:"Finding Nemo",y:2003,d:"Andrew Stanton",e:"🐠🌊🦈🇦🇺"},
+{t:"Up",y:2009,d:"Pete Docter",e:"🎈🏠👴🐕"},
+{t:"Spirited Away",y:2001,d:"Hayao Miyazaki",e:"🐉🛁👘🍜"},
+{t:"Parasite",y:2019,d:"Bong Joon-ho",e:"🏠🪨📶🍑"},
+{t:"Get Out",y:2017,d:"Jordan Peele",e:"🍵🧠📷🦌"},
+{t:"Mad Max: Fury Road",y:2015,d:"George Miller",e:"🚗🔥🏜️💀"},
+{t:"La La Land",y:2016,d:"Damien Chazelle",e:"🎹💃🌆⭐"},
+{t:"Whiplash",y:2014,d:"Damien Chazelle",e:"🥁🩸🎺😤"},
+{t:"The Silence of the Lambs",y:1991,d:"Jonathan Demme",e:"🦋🐑🧠🚔"},
+{t:"Alien",y:1979,d:"Ridley Scott",e:"👽🚀🥚🐈"},
+{t:"The Shining",y:1980,d:"Stanley Kubrick",e:"🏨🪓❄️👯"},
+{t:"Psycho",y:1960,d:"Alfred Hitchcock",e:"🚿🔪🏨👩‍🦳"},
+{t:"Casablanca",y:1942,d:"Michael Curtiz",e:"🎹✈️🥃🌍"},
+{t:"The Wizard of Oz",y:1939,d:"Victor Fleming",e:"🌪️👠🦁🌈"},
+{t:"Rocky",y:1976,d:"John G. Avildsen",e:"🥊🥚🏃🔔"},
+{t:"Home Alone",y:1990,d:"Chris Columbus",e:"🏠🎄🧴😱"},
+{t:"Frozen",y:2013,d:"Chris Buck & Jennifer Lee",e:"❄️👭⛄🏰"},
+{t:"Shrek",y:2001,d:"Andrew Adamson & Vicky Jenson",e:"🧅👹🐴👸"},
+{t:"Fight Club",y:1999,d:"David Fincher",e:"🧼👊🏢😶‍🌫️"},
+{t:"The Wolf of Wall Street",y:2013,d:"Martin Scorsese",e:"📈💊🛥️💸"},
+{t:"John Wick",y:2014,d:"Chad Stahelski",e:"🐶🔫🚗😡"},
+{t:"Ratatouille",y:2007,d:"Brad Bird",e:"🐀👨‍🍳🍲🇫🇷"},
+{t:"Life of Pi",y:2012,d:"Ang Lee",e:"🚣🐯🌊🦓"},
+{t:"Gravity",y:2013,d:"Alfonso Cuarón",e:"👩‍🚀🛰️💥🌍"}
+];
+
+const MODES={
+  classic:{key:"classic",name:"CUTAWAY",glyph:"🎬",icon:"🎬",guesses:6,desc:"Guess the film from 6 real frames",help:"Six real frames from one film. Each wrong guess or skip reveals the next frame."},
+  one:{key:"one",name:"ONE FRAME",glyph:"🎞️",icon:"🎞️",guesses:3,desc:"One frame. Three guesses.",help:"A single frame, three guesses, no help coming."},
+  poster:{key:"poster",name:"POSTER",glyph:"🖼️",icon:"🖼️",guesses:6,desc:"Guess the film from its blurred poster",help:"The poster starts heavily blurred and sharpens after each wrong guess or skip."},
+  emoji:{key:"emoji",name:"EMOJI CUT",glyph:"🍿",icon:"🍿",guesses:3,desc:"Guess the film from its plot in emoji",help:"Three guesses. Wrong answer one reveals the year; wrong answer two reveals the director."}
+};
+const MODE_ORDER=["classic","one","poster","emoji"];
+const BLUR_LEVELS=[26,18,13,9,6,3];
+
+function norm(s){return String(s||"").toLowerCase().replace(/&/g,"and").replace(/[-–—:_/]/g," ").replace(/[^a-z0-9 ]/g,"").replace(/\s+/g," ").trim();}
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
+function dateKey(d){const p=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate());}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function seededShuffle(arr,seed){const r=mulberry32(seed),a=arr.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+
+const SKEY="cutaway_v3_random";
+const OLD_SKEY="cutaway_v2";
+let DB={key:"",stats:{},recentIds:[],lastEmoji:-1};
+const store={mode:null,async get(key){try{const r=await window.storage.get(key);this.mode="artifact";return r&&r.value?r.value:null;}catch(e){}try{const v=localStorage.getItem(key);this.mode="local";return v;}catch(e){}this.mode="memory";return null;},async set(key,value){if(this.mode==="artifact"){try{await window.storage.set(key,value);return;}catch(e){this.mode="local";}}if(this.mode==="local"){try{localStorage.setItem(key,value);return;}catch(e){this.mode="memory";}}}};
+async function loadDB(){const current=await store.get(SKEY);if(current){try{DB=Object.assign(DB,JSON.parse(current));}catch(e){}}else{const old=await store.get(OLD_SKEY);if(old){try{const oldDB=JSON.parse(old);if(oldDB&&oldDB.key)DB.key=oldDB.key;}catch(e){}}saveDB();}if(!Array.isArray(DB.recentIds))DB.recentIds=[];if(!DB.stats||typeof DB.stats!=="object")DB.stats={};}
+function saveDB(){store.set(SKEY,JSON.stringify(DB));}
+function modeStats(mode){if(!DB.stats[mode])DB.stats[mode]={played:0,wins:0,streak:0,max:0,dist:{}};return DB.stats[mode];}
+function recordResult(mode,win,used){const s=modeStats(mode);s.played++;if(win){s.wins++;s.dist[used]=(s.dist[used]||0)+1;s.streak++;if(s.streak>s.max)s.max=s.streak;}else{s.streak=0;}saveDB();}
+function rememberMovie(id){DB.recentIds=DB.recentIds.filter(x=>x!==id);DB.recentIds.push(id);if(DB.recentIds.length>75)DB.recentIds=DB.recentIds.slice(-75);saveDB();}
+
+const TMDB_IMG="https://image.tmdb.org/t/p/";
+const DISCOVER_MIN_DATE="1980-01-01";
+const DISCOVER_MIN_VOTES=500;
+const DISCOVER_MAX_PAGES=50;
+async function tmdb(path,params){const u=new URL("https://api.themoviedb.org/3"+path);u.searchParams.set("api_key",DB.key);if(params)for(const k in params)u.searchParams.set(k,params[k]);const r=await fetch(u.toString());if(r.status===401)throw Object.assign(new Error("Invalid API key"),{auth:true});if(!r.ok)throw new Error("TMDB error "+r.status);return r.json();}
+async function validateKey(key){const u=new URL("https://api.themoviedb.org/3/configuration");u.searchParams.set("api_key",key);const r=await fetch(u.toString());return r.ok;}
+function yearOf(d){return d&&d.release_date?d.release_date.slice(0,4):"—";}
+function discoverParams(page){return {include_adult:"false",include_video:"false",sort_by:"vote_count.desc","primary_release_date.gte":DISCOVER_MIN_DATE,"primary_release_date.lte":dateKey(new Date()),"vote_count.gte":String(DISCOVER_MIN_VOTES),page:String(page)};}
+async function randomDiscoverCandidates(){const first=await tmdb("/discover/movie",discoverParams(1));const maxPage=Math.max(1,Math.min(first.total_pages||1,DISCOVER_MAX_PAGES));const page=1+Math.floor(Math.random()*maxPage);const data=page===1?first:await tmdb("/discover/movie",discoverParams(page));const ids=(data.results||[]).filter(m=>m&&m.id&&m.release_date&&m.release_date>=DISCOVER_MIN_DATE).map(m=>m.id);return seededShuffle(ids,Math.floor(Math.random()*2147483647));}
+async function loadRandomPuzzle(mode){let lastErr=null;for(let attempt=0;attempt<8;attempt++){let ids=[];try{ids=await randomDiscoverCandidates();}catch(e){if(e.auth)throw e;lastErr=e;continue;}for(const id of ids){if(DB.recentIds.includes(id))continue;try{const d=await tmdb("/movie/"+id);const imgs=await tmdb("/movie/"+id+"/images",{include_image_language:"null,en"});let backs=(imgs.backdrops||[]).filter(b=>b.file_path);backs.sort((a,b)=>((a.iso_639_1?1:0)-(b.iso_639_1?1:0))||((b.vote_count||0)-(a.vote_count||0)));backs=backs.slice(0,14);const valid=mode==="poster"?!!d.poster_path:mode==="classic"?backs.length>=6:backs.length>=1;if(!valid)continue;const shuffled=seededShuffle(backs,Math.floor(Math.random()*2147483647));const puzzle={id:d.id,title:d.title,year:yearOf(d),poster:d.poster_path?TMDB_IMG+"w500"+d.poster_path:null,frames:shuffled.slice(0,6).map(b=>TMDB_IMG+"w780"+b.file_path)};rememberMovie(d.id);return puzzle;}catch(e){if(e.auth)throw e;lastErr=e;}}}throw lastErr||new Error("Could not load a movie");}
+
+let S={screen:"home",mode:null,game:null,activeSug:-1,searchResults:[],searchSeq:0};
+const app=document.getElementById("app");
+const $=s=>document.querySelector(s);
+function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("show");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("show"),2200);}
+function newGame(mode){const g={mode,guesses:[],done:false,win:false,counted:false,puzzle:null,loading:mode!=="emoji",error:null};if(mode==="emoji"){let i;do{i=Math.floor(Math.random()*EMOJIS.length);}while(EMOJIS.length>1&&i===DB.lastEmoji);DB.lastEmoji=i;saveDB();const e=EMOJIS[i];g.puzzle={id:null,title:e.t,year:String(e.y),director:e.d,emoji:e.e,poster:null,frames:[]};g.loading=false;}return g;}
+async function fetchGameData(g){try{g.puzzle=await loadRandomPuzzle(g.mode);g.loading=false;g.error=null;}catch(e){g.loading=false;g.error=e.auth?"AUTH":String(e.message||e);}if(S.game===g)render();}
+function isCorrect(g,sel){if(sel.id&&g.puzzle.id&&sel.id===g.puzzle.id)return true;return norm(sel.title)===norm(g.puzzle.title);}
+function submitGuess(sel){const g=S.game;if(!g||g.done||g.loading||g.error)return;g.guesses.push({title:sel.title+(sel.year?" ("+sel.year+")":""),correct:isCorrect(g,sel)});finishCheck();}
+function skipGuess(){const g=S.game;if(!g||g.done||g.loading||g.error)return;g.guesses.push({skip:true});finishCheck();}
+function finishCheck(){const g=S.game,max=MODES[g.mode].guesses,last=g.guesses[g.guesses.length-1];if(last.correct){g.done=true;g.win=true;}else if(g.guesses.length>=max){g.done=true;g.win=false;}if(g.done&&!g.counted){recordResult(g.mode,g.win,g.guesses.length);g.counted=true;}render();}
+function shareText(g){const m=MODES[g.mode],max=m.guesses;let grid="";for(let i=0;i<max;i++){const gu=g.guesses[i];grid+=!gu?"⬛":gu.correct?"🟩":"🟥";}return m.icon+" "+m.name+" "+(g.win?g.guesses.length+"/"+max:"X/"+max)+"\n"+grid+"\nCUTAWAY — film deduction game";}
+async function copyShare(g){const txt=shareText(g);try{await navigator.clipboard.writeText(txt);toast("Result copied");}catch(e){const ta=document.createElement("textarea");ta.value=txt;document.body.appendChild(ta);ta.select();try{document.execCommand("copy");toast("Result copied");}catch(_){toast("Copy failed");}ta.remove();}}
+function render(){if(!DB.key){renderSetup();return;}if(S.screen==="home")renderHome();else renderGame();}
+function headerHTML(){return `<header class="top"><button class="wordmark" onclick="goHome()"><span class="dot"></span>CUTAWAY</button><div class="iconbtns"><button class="iconbtn" title="Stats" onclick="openStats()">📊</button><button class="iconbtn" title="How to play" onclick="openHelp()">?</button></div></header>`;}
+function renderSetup(err){app.innerHTML=headerHTML()+`<div class="setup"><h2>CONNECT THE PROJECTOR</h2><p>CUTAWAY pulls <b>real frames and posters</b> from TMDB. Paste your free TMDB API v3 key below.</p><ol><li>Create a free account at <a href="https://www.themoviedb.org/signup" target="_blank" rel="noopener">themoviedb.org</a></li><li>Open <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">Settings → API</a></li><li>Paste the <b>API Key (v3 auth)</b></li></ol><div class="guessrow"><input id="apikey" placeholder="Paste your TMDB API key (v3)" autocomplete="off" spellcheck="false"><button class="btn" onclick="saveKey()">Connect</button></div><div class="err" id="keyerr">${err?esc(err):""}</div><p style="margin-top:10px">Your key is stored only on this device. This product uses the TMDB API but is not endorsed or certified by TMDB.</p></div>`;const inp=$("#apikey");if(inp)inp.focus();}
+async function saveKey(){const key=$("#apikey").value.trim();if(!key){$("#keyerr").textContent="Paste a key first.";return;}$("#keyerr").textContent="Checking key…";try{const ok=await validateKey(key);if(!ok){$("#keyerr").textContent="TMDB rejected that key. Make sure it is the v3 API Key.";return;}}catch(e){$("#keyerr").textContent="Could not reach TMDB. Check your connection and try again.";return;}DB.key=key;saveDB();S.screen="home";render();}
+function clearKey(){DB.key="";saveDB();S.screen="home";render();}
+function renderHome(){const cards=MODE_ORDER.map(k=>{const m=MODES[k];return `<button class="modecard" onclick="startGame('${k}')"><span class="glyph">${m.glyph}</span><span><span class="name">${m.name}</span><div class="desc">${m.desc}</div></span><span class="status">PLAY</span></button>`;}).join("");app.innerHTML=headerHTML()+`<div class="marquee"><h1>CUT<span>AWAY</span></h1><p>Pick a reel and play as long as you want.</p><div class="dateline">RANDOM MOVIES · 1980 TO TODAY</div></div><div class="modes">${cards}</div><div class="footer-note">A new random movie every round<br>Movie data &amp; images: <b>TMDB</b> (this product uses the TMDB API but is not endorsed or certified by TMDB)<br><button class="link" onclick="clearKey()">Change API key</button></div>`;}
+function posterBlur(g){if(g.done)return 0;const wrongs=g.guesses.filter(x=>!x.correct).length;return BLUR_LEVELS[Math.min(wrongs,BLUR_LEVELS.length-1)];}
+function renderGame(){const g=S.game,m=MODES[g.mode],max=m.guesses;const wrongs=g.guesses.filter(x=>!x.correct).length;let stage="";if(g.loading){stage=`<div class="loading">Threading the projector<span class="dot-anim"></span></div>`;}else if(g.error==="AUTH"){stage=`<div class="errcard">API key rejected — reconnect below</div>`;}else if(g.error){stage=`<div class="errcard">Could not load a movie<br><br><button class="btn" onclick="retryLoad()">Retry</button></div>`;}else if(g.mode==="emoji"){const hints=[];if(!g.done){if(wrongs>=1)hints.push({tag:"Hint · Year",txt:g.puzzle.year});if(wrongs>=2)hints.push({tag:"Hint · Directed by",txt:g.puzzle.director});}stage=`<div class="frames"><div class="emoji-stage">${g.puzzle.emoji}</div>${hints.map(h=>`<div class="framecard"><div class="tag">${h.tag}</div><div class="txt">${esc(h.txt)}</div></div>`).join("")}</div>`;}else if(g.mode==="poster"){const b=posterBlur(g);stage=`<div class="frames"><div class="shot tall"><span class="tag">Poster · ${g.done?"Focused":"Focus "+(Math.min(wrongs,5)+1)+"/6"}</span><img src="${g.puzzle.poster}" alt="Blurred movie poster" style="filter:blur(${b}px);transform:scale(${b?1.06:1})"></div></div>`;}else{const total=g.mode==="one"?1:Math.min(6,g.puzzle.frames.length);const shown=g.done?total:Math.min(wrongs+1,total);let cards="";for(let i=0;i<total;i++){if(i<shown){cards+=`<div class="shot wide ${i===shown-1&&!g.done?"revealed":""}"><span class="tag">Frame ${i+1}${g.mode==="one"?"":" / "+total}</span><img src="${g.puzzle.frames[i]}" alt="Movie frame ${i+1}"></div>`;}else{cards+=`<div class="shot locked"><span>Frame ${i+1} · Locked</span></div>`;}}stage=`<div class="frames">${cards}</div>`;}const pips=Array.from({length:max},(_,i)=>{const gu=g.guesses[i];if(gu)return `<div class="pip ${gu.correct?"hit":"used"}"></div>`;if(i===g.guesses.length&&!g.done)return `<div class="pip now"></div>`;return `<div class="pip"></div>`;}).join("");const hist=g.guesses.map(gu=>{if(gu.skip)return `<div class="hrow skip"><span class="mark">→</span> Skipped</div>`;if(gu.correct)return `<div class="hrow"><span class="mark" style="color:var(--win)">✔</span> ${esc(gu.title)}</div>`;return `<div class="hrow wrong"><span class="mark">✘</span> ${esc(gu.title)}</div>`;}).join("");let action="";if(g.error==="AUTH"){action=`<div style="text-align:center;margin-top:14px"><button class="btn" onclick="clearKey()">Reconnect API key</button></div>`;}else if(!g.done&&!g.loading&&!g.error){action=`<div class="guessbox"><div class="guessrow"><input id="guess" autocomplete="off" spellcheck="false" placeholder="Search any film…" oninput="onType()" onkeydown="onKey(event)"><button class="btn ghost" onclick="skipGuess()">Skip</button></div><div class="suggest" id="suggest" style="display:none"></div></div>`;}else if(g.done&&g.puzzle){const p=g.puzzle;action=`<div class="result ${g.win?"win":"loss"}"><div class="verdict">${g.win?"THAT'S A WRAP — SOLVED IN "+g.guesses.length+"/"+max:"THE REEL RAN OUT"}</div><div class="title">${esc(p.title)}</div><div class="sub">${esc(p.year)}${g.mode==="emoji"?" · Directed by "+esc(p.director):""}</div>${p.poster&&g.mode!=="poster"?`<div class="posterwrap"><img src="${p.poster}" alt="${esc(p.title)} poster"></div>`:""}${g.mode==="emoji"?`<div style="font-size:30px;margin-top:10px;letter-spacing:.1em">${p.emoji}</div>`:""}<div class="actions"><button class="btn" onclick="startGame('${g.mode}')">Next movie</button><button class="btn ghost" onclick="doShare()">Share result</button><button class="btn ghost" onclick="goHome()">All games</button></div></div>`;}app.innerHTML=headerHTML()+`<div class="backrow"><button class="btn ghost" onclick="goHome()">← All games</button></div><div class="gamehead"><h2><span class="g">${m.glyph}</span>${m.name}</h2><div class="meta">${g.guesses.length}/${max} GUESSES</div></div><div class="strip">${stage}</div><div class="counter">${pips}</div>${action}<div class="history">${hist}</div>`;if(!g.done&&!g.loading&&!g.error){const inp=$("#guess");if(inp)inp.focus();}}
+let searchTimer=null;
+function onType(){const q=$("#guess").value.trim();clearTimeout(searchTimer);S.activeSug=-1;const box=$("#suggest");if(q.length<2){box.style.display="none";box.innerHTML="";S.searchResults=[];return;}box.style.display="block";box.innerHTML=`<div class="note">Searching…</div>`;searchTimer=setTimeout(()=>runSearch(q),260);}
+async function runSearch(q){const seq=++S.searchSeq;try{const d=await tmdb("/search/movie",{query:q,include_adult:"false",page:"1"});if(seq!==S.searchSeq)return;S.searchResults=(d.results||[]).slice(0,8).map(r=>({id:r.id,title:r.title,year:r.release_date?r.release_date.slice(0,4):""}));const box=$("#suggest");if(!box)return;box.innerHTML=S.searchResults.length?S.searchResults.map((r,i)=>`<button data-i="${i}" onclick="pick(${i})">${esc(r.title)}<span class="yr">${esc(r.year||"—")}</span></button>`).join(""):`<div class="note">No films found</div>`;}catch(e){if(seq!==S.searchSeq)return;const box=$("#suggest");if(box)box.innerHTML=`<div class="note">Search failed — check connection</div>`;}}
+function onKey(e){const box=$("#suggest"),btns=box?[...box.querySelectorAll("button")]:[];if(e.key==="ArrowDown"||e.key==="ArrowUp"){if(!btns.length)return;e.preventDefault();S.activeSug=e.key==="ArrowDown"?Math.min(S.activeSug+1,btns.length-1):Math.max(S.activeSug-1,0);btns.forEach((b,i)=>b.classList.toggle("active",i===S.activeSug));return;}if(e.key==="Enter"){e.preventDefault();if(S.activeSug>=0&&S.searchResults[S.activeSug]){pick(S.activeSug);return;}const q=norm($("#guess").value);const exact=S.searchResults.findIndex(r=>norm(r.title)===q);if(exact>=0){pick(exact);return;}if(S.searchResults.length===1){pick(0);return;}toast(S.searchResults.length?"Pick a film from the list":"Keep typing to search films");}if(e.key==="Escape"&&box)box.style.display="none";}
+function pick(i){const sel=S.searchResults[i];if(sel)submitGuess(sel);}
+function goHome(){S.screen="home";closeModal();render();}
+function startGame(mode){S.mode=mode;S.game=newGame(mode);S.screen="game";closeModal();render();if(S.game.loading)fetchGameData(S.game);}
+function retryLoad(){const g=S.game;g.loading=true;g.error=null;render();fetchGameData(g);}
+function doShare(){copyShare(S.game);}
+function modal(html){closeModal();const o=document.createElement("div");o.className="overlay";o.id="overlay";o.innerHTML=`<div class="modal">${html}<button class="iconbtn x" onclick="closeModal()">✕</button></div>`;o.addEventListener("click",e=>{if(e.target===o)closeModal();});document.body.appendChild(o);}
+function closeModal(){const o=document.getElementById("overlay");if(o)o.remove();}
+function openHelp(){modal(`<h3>HOW TO PLAY</h3><p>CUTAWAY loads a new random movie every round. Search any film, select it, and lock in your guess.</p><div class="rule"></div>${MODE_ORDER.map(k=>{const m=MODES[k];return `<p><b>${m.glyph} ${m.name}</b> — ${m.help}</p>`;}).join("")}<div class="rule"></div><p><b>Skip</b> spends a guess. After each round, tap <b>Next movie</b> to continue in the same mode.</p>`);}
+function openStats(){const blocks=MODE_ORDER.map(k=>{const m=MODES[k],s=modeStats(k),pct=s.played?Math.round(100*s.wins/s.played):0;const maxV=Math.max(1,...Object.values(s.dist));const dist=`<div class="dist">`+Array.from({length:m.guesses},(_,i)=>{const v=s.dist[i+1]||0,w=Math.max(10,Math.round(100*v/maxV));return `<div class="row"><span>${i+1}</span><div class="bar ${v===maxV&&v>0?"max":""}" style="width:${w}%">${v||""}</div></div>`;}).join("")+`</div>`;return `<div class="modehdr">${m.glyph} ${m.name}</div><div class="statgrid"><div class="stat"><div class="n">${s.played}</div><div class="l">Played</div></div><div class="stat"><div class="n">${pct}%</div><div class="l">Win rate</div></div><div class="stat"><div class="n">${s.streak}</div><div class="l">Streak</div></div><div class="stat"><div class="n">${s.max}</div><div class="l">Best</div></div></div>${dist}`;}).join("");modal(`<h3>PROJECTION LOG</h3>${blocks}`);}
+Object.assign(window,{goHome,startGame,openHelp,openStats,onType,onKey,pick,skipGuess,doShare,closeModal,saveKey,clearKey,retryLoad});
+(async()=>{await loadDB();render();})();
+</script>
+</body>
+</html>
